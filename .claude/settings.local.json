@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh auth:*)",
+      "Bash(cd /tmp/tmp.hehaDCGKan && gh repo create tradetechsys-code/my-portfolio-dashboard --public --source=. --push --description \"Streamlit で作る株式ポートフォリオ管理ダッシュボード\" 2>&12)",
+      "Bash(cd C:\\\\Users\\\\s-shi\\\\projects\\\\tradetech\\\\4_dev\\\\TTO\\\\MyPortfolioDashboard:*)",
+      "Bash(cd C:\\\\Users\\\\s-shi\\\\projects\\\\tradetech:*)",
+      "Bash(git:*)"
+    ]
+  }
+}
