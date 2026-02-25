@@ -1,31 +1,26 @@
-import json
-from datetime import datetime
-from pathlib import Path
-
-import pandas as pd
-import plotly.express as px
 import streamlit as st
+import json
+import pandas as pd
 import yfinance as yf
+from datetime import datetime
+import plotly.express as px
 
 # 1. 画面設定
 st.set_page_config(page_title="My株ダッシュボード", page_icon="📈", layout="wide")
 
-# 定数定義
-DATA_PATH = Path(__file__).parent / "data.json"
-COL_WIDTHS = [0.8, 1.8, 1.2, 1, 0.7, 1, 1, 1, 0.4, 0.4]
-RIGHT_ALIGN_COLS = {3, 4, 5, 6, 7}
+# 通貨単位の定義
 yen = "円"
 
 # 2. CSS（右寄せ用クラスを追加）
-st.markdown("""
+st.markdown(f"""
     <style>
-    [data-testid="stVerticalBlock"] > div { padding-top: 0rem !important; padding-bottom: 0.1rem !important; }
-    hr { margin: 0.5rem 0 !important; }
-    .stText p, .stMarkdown p { margin-bottom: 0px !important; }
-    .stButton button { margin-top: -5px !important; width: 100%; padding: 0px; }
-    .stMetric { background-color: #f8f9fa; padding: 10px; border-radius: 10px; border: 1px solid #eee; }
+    [data-testid="stVerticalBlock"] > div {{ padding-top: 0rem !important; padding-bottom: 0.1rem !important; }}
+    hr {{ margin: 0.5rem 0 !important; }}
+    .stText p, .stMarkdown p {{ margin-bottom: 0px !important; }}
+    .stButton button {{ margin-top: -5px !important; width: 100%; padding: 0px; }}
+    .stMetric {{ background-color: #f8f9fa; padding: 10px; border-radius: 10px; border: 1px solid #eee; }}
     /* 右寄せ用スタイル */
-    .r-align { text-align: right; }
+    .r-align {{ text-align: right; }}
     </style>
 """, unsafe_allow_html=True)
 
@@ -36,13 +31,12 @@ def r_write(text):
 # 3. データの読み書き関数
 def load_data():
     try:
-        with open(DATA_PATH, "r", encoding="utf-8") as f:
+        with open("data.json", "r", encoding="utf-8") as f:
             return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        return []
+    except: return []
 
 def save_data(data):
-    with open(DATA_PATH, "w", encoding="utf-8") as f:
+    with open("data.json", "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
 
 @st.cache_data(ttl=3600)
@@ -54,8 +48,7 @@ def get_current_prices(codes):
             hist = ticker.history(period="1d")
             if not hist.empty:
                 prices[code] = hist["Close"].iloc[-1]
-        except Exception:
-            prices[code] = None
+        except: prices[code] = None
     return prices
 
 # 4. 初期化
@@ -69,7 +62,6 @@ st.title("📈 My保有株ダッシュボード")
 # 5. サマリーとグラフ表示
 if holdings:
     df = pd.DataFrame(holdings)
-    df["_idx"] = df.index
     with st.spinner('株価取得中...'):
         current_map = get_current_prices(df["code"].unique())
         df["current_price"] = df["code"].map(current_map)
@@ -92,7 +84,7 @@ if holdings:
     with col_m4:
         fig = px.pie(df, values="market_value", names="name", hole=0.4, height=180)
         fig.update_layout(margin=dict(t=0, b=0, l=0, r=0), showlegend=True)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     st.divider()
 
@@ -103,37 +95,38 @@ if holdings:
     with col_sort2:
         sort_order = st.selectbox("順序", ["昇順", "降順"], index=1)
 
-    sort_map = {"コード": "code", "銘柄名": "name", "取得単価": "price", "株数": "quantity", "現在値": "current_price", "評価額": "market_value", "損益額": "pl_amount", "損益率": "pl_rate"}
+    sort_map = {"コード":"code", "銘柄名":"name", "取得単価":"price", "株数":"quantity", "現在値":"current_price", "評価額":"market_value", "損益額":"pl_amount", "損益率":"pl_rate"}
     df_sorted = df.sort_values(by=sort_map[sort_by], ascending=(sort_order == "昇順"))
 
     # 7. 銘柄一覧
     st.subheader("ポートフォリオ銘柄一覧")
-    h_cols = st.columns(COL_WIDTHS)
+    h_cols = st.columns([0.8, 1.8, 1.2, 1, 0.7, 1, 1, 1, 0.4, 0.4])
     headers = ["コード", "銘柄名", "取得日", "取得単価", "株数", "現在値", "評価額", "損益(%)", "", ""]
     for i, (col, text) in enumerate(zip(h_cols, headers)):
-        if i in RIGHT_ALIGN_COLS:
+        # コード(0)と名前(1)と操作(8,9)以外はヘッダーも右寄せ
+        if i in [3, 4, 5, 6, 7]:
             col.markdown(f'<div class="r-align"><small><b>{text}</b></small></div>', unsafe_allow_html=True)
         else:
             col.caption(f"**{text}**")
     st.divider()
 
     for _, row in df_sorted.iterrows():
-        orig_idx = row["_idx"]
-        cols = st.columns(COL_WIDTHS)
-
+        orig_idx = next(i for i, h in enumerate(holdings) if h['code'] == row['code'])
+        cols = st.columns([0.8, 1.8, 1.2, 1, 0.7, 1, 1, 1, 0.4, 0.4])
+        
         if st.session_state.edit_index == orig_idx:
             # 編集モード
             with cols[0]: e_code = st.text_input("c", value=row["code"], key=f"ec_{orig_idx}", label_visibility="collapsed")
             with cols[1]: e_name = st.text_input("n", value=row["name"], key=f"en_{orig_idx}", label_visibility="collapsed")
-            with cols[2]:
+            with cols[2]: 
                 try: d_val = datetime.strptime(row["date"], "%Y/%m/%d").date()
-                except (ValueError, TypeError): d_val = datetime.now().date()
+                except: d_val = datetime.now().date()
                 e_date = st.date_input("d", value=d_val, key=f"ed_{orig_idx}", label_visibility="collapsed")
             with cols[3]: e_price = st.number_input("p", value=float(row["price"]), key=f"ep_{orig_idx}", label_visibility="collapsed")
             with cols[4]: e_qty = st.number_input("q", value=int(row["quantity"]), step=100, key=f"eq_{orig_idx}", label_visibility="collapsed")
             with cols[8]:
                 if st.button("💾", key=f"sv_{orig_idx}"):
-                    holdings[orig_idx] = {"code": e_code, "name": e_name, "date": e_date.strftime("%Y/%m/%d"), "price": e_price, "quantity": e_qty}
+                    holdings[orig_idx] = {"code":e_code, "name":e_name, "date":e_date.strftime("%Y/%m/%d"), "price":e_price, "quantity":e_qty}
                     save_data(holdings)
                     st.session_state.edit_index = None
                     st.rerun()
@@ -152,7 +145,7 @@ if holdings:
             with cols[5]: r_write(f"{row['current_price']:,.1f}{yen}" if pd.notnull(row['current_price']) else "-")
             with cols[6]: r_write(f"{row['market_value']:,.0f}{yen}")
             with cols[7]: r_write(f'<span style="color:{color};">{row["pl_amount"]:+,.0f} ({row["pl_rate"]:+.1f}%)</span>')
-
+            
             if cols[8].button("✏️", key=f"edit_{orig_idx}"):
                 st.session_state.edit_index = orig_idx
                 st.rerun()
